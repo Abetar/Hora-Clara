@@ -1,27 +1,27 @@
 #!/usr/bin/env python3
-"""Instala Hora Clara 2.1 sobre el repositorio original o v2; no modifica app.js."""
+"""Instala Hora Clara 2.2 en la raíz de la versión original o 2.1."""
 from pathlib import Path
 import re, sys, shutil
 root=Path.cwd(); p=root/'index.html'
-required=['index.html','app.js','tax.js','styles.css','cobros.html','cobros.css','cobros.js','cobros-pdf.js','hora-clara-addon.js','hora-clara-addon.css','hc-integracion.js','hc-document-validation.js']
+files=['hc-integracion.js','hc-document-validation.js','cobros-pdf.js','hora-clara-addon.js','hc22-route.js','cobros.js']
+styles=['hora-clara-addon.css','cobros.css']
+required=['index.html','app.js','tax.js','styles.css','cobros.html','hc22-boot.js','hc22-redirect.js',*files,*styles]
 missing=[f for f in required if not (root/f).is_file()]
 if missing: sys.exit('Ejecuta en la raíz del repositorio. Faltan: '+', '.join(missing))
-s=p.read_text(encoding='utf-8'); app=(root/'app.js').read_text(encoding='utf-8')
-if not all(x in s for x in ['id="simulador"','id="entryRows"','id="expenseRows"','id="summaryMonth"','id="backup"','id="importFile"','</head>']) or not all(x in app for x in ['hora-clara-v1','function validate(','function refresh(']): sys.exit('Versión original no reconocida; no se modificó index.html.')
-# Remove known prior addon references, regardless of quote/order, not other scripts.
-files=['hc-integracion.js','hc-document-validation.js','cobros-pdf.js','hora-clara-addon.js']
-for name in files:
-    s=re.sub(r'<script\b(?=[^>]*\bsrc\s*=\s*[\'\"](?:\./)?'+re.escape(name)+r'[\'\"])[^>]*>\s*</script>','',s,flags=re.I)
-s=re.sub(r'<link\b(?=[^>]*\bhref\s*=\s*[\'\"](?:\./)?hora-clara-addon\.css[\'\"])[^>]*>','',s,flags=re.I)
-addon='\n<link rel="stylesheet" href="hora-clara-addon.css">\n'+''.join(f'<script defer src="{n}"></script>\n' for n in files)
-s=re.sub(r'\s*</head>',lambda m:addon+'</head>',s,count=1)
-s=re.sub(r'Hora Clara · v1\.2(?=</footer>)','Hora Clara · v2.1',s)
-old=p.read_text(encoding='utf-8')
-# Idempotency: remove extra blank lines preceding the managed block on reruns.
-s=re.sub(r'\n{2,}(?=<link rel="stylesheet" href="hora-clara-addon\.css">)','\n',s)
+old=p.read_text(encoding='utf-8'); s=old; app=(root/'app.js').read_text(encoding='utf-8')
+if not all(re.search(r'\bid\s*=\s*[\'\"]'+x+r'[\'\"]',s) for x in ['simulador','registro','gastos','resumen','ajustes','entryRows','expenseRows','summaryMonth','backup','importFile']) or not all(x in app for x in ['hora-clara-v1','function validate(','function refresh(']): sys.exit('Versión original no reconocida; no se modificó index.html.')
+# Remove only managed tags, preserving all original scripts/styles.
+for name in ['hc22-boot.js',*files]:
+ s=re.sub(r'<script\b(?=[^>]*\bsrc\s*=\s*[\'\"](?:\./)?'+re.escape(name)+r'[\'\"])[^>]*>\s*</script>\s*','',s,flags=re.I)
+for name in styles:
+ s=re.sub(r'<link\b(?=[^>]*\bhref\s*=\s*[\'\"](?:\./)?'+re.escape(name)+r'[\'\"])[^>]*>\s*','',s,flags=re.I)
+if not re.search(r'<head\b[^>]*>',s,re.I) or not re.search(r'</head>',s,re.I):sys.exit('No se encontró head; no se modificó index.html.')
+s=re.sub(r'(<head\b[^>]*>)\s*',r'\1\n<script src="hc22-boot.js"></script>\n',s,count=1,flags=re.I)
+block='\n'+''.join(f'<link rel="stylesheet" href="{n}">\n' for n in styles)+''.join(f'<script defer src="{n}"></script>\n' for n in files)
+s=re.sub(r'\s*</head>',lambda m:block+'</head>',s,count=1,flags=re.I)
+s=re.sub(r'Hora Clara · v(?:1\.2|2\.0|2\.1|2\.2)', 'Hora Clara · v2.2',s)
 if s!=old:
-    # Keep original index outside repo? use a local backup with .bak extension, user told not to commit.
-    backup=root/'index.html.pre-hc21.bak'
-    if not backup.exists(): shutil.copy2(p,backup)
-    p.write_text(s,encoding='utf-8')
-print('Hora Clara 2.1 instalada. app.js, tax.js y styles.css intactos. No subas index.html.pre-hc21.bak ni archivos JSON personales a GitHub.')
+ backup=root/'index.html.pre-hc22.bak'
+ if not backup.exists():shutil.copy2(p,backup)
+ p.write_text(s,encoding='utf-8')
+print('Hora Clara 2.2 instalada. app.js, tax.js y styles.css intactos. No subas los .bak ni tus JSON personales a GitHub.')

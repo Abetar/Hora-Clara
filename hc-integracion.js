@@ -2,7 +2,7 @@
 (function(root){'use strict';
 const BASE='hora-clara-v1',DOC='hora-clara-documentos-v2',META='hora-clara-integracion-v21';
 const clone=x=>JSON.parse(JSON.stringify(x)), read=(k,f)=>{const s=localStorage.getItem(k);return s===null?clone(f):JSON.parse(s);}, norm=s=>String(s||'').trim().toLocaleLowerCase('es-MX'), round=n=>Math.round((Number(n)+Number.EPSILON)*100)/100, today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}, uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
-const brandDefault={name:'AG Solutions Dev',contact:'',color:'#18796d',logo:'',logoW:0,logoH:0};
+const brandDefault={name:'AG Solutions Dev',contact:'',color:'#2864c7',logo:'',logoW:0,logoH:0};
 const emptyDocs=()=>({version:2,brand:{...brandDefault},docs:[],draft:null,theme:'light',next:1});
 const emptyMeta=()=>({version:1,commercial:{phone:'',email:'',website:'',responsible:'',payment:'',prefix:'AG',rate:350,vat:16,retIsr:0,retVat:0},expensePayments:[]});
 const num=(v,max=1e12)=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=max;
