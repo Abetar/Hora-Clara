@@ -216,6 +216,10 @@ async function main() {
   await assert.rejects(setSharing(db,actor,own.workspaceId,{...lead,enabled:false}),"revisión obsoleta no pisa decisión");
   await setSharing(db,actor,own.workspaceId,{...lead,enabled:false,revision:g.changedAt.toISOString()});
   assert.equal((await centralExport(db,actor,"PROSPECTING")).data.length,0,"revocación corta nuevas exportaciones");
+  const removable=await operation("client",{name:"Contacto temporal sin historial",fiscal:{}}),removableId=String(removable.id);
+  await setSharing(db,actor,own.workspaceId,{...lead,subjectId:removableId});await operation("remove",{kind:"client",id:removableId,revision:1});
+  assert.equal((await db.dataSharingGrant.findUniqueOrThrow({where:{workspaceId_scope_subjectId:{workspaceId:own.workspaceId,scope:"PROSPECTING",subjectId:removableId}}})).enabled,false,"eliminar contacto revoca autorización e impide reactivarla al restaurar");
+
   assert.ok(await db.auditEvent.count({where:{action:"CENTRAL_EXPORT_OPERATIONS",actorId:actor.id}}));
   const exportForm=new URLSearchParams({scope:"OPERATIONS"});
   assert.equal((await a.request("/api/admin/export",{method:"POST",headers:{origin:"https://attacker.invalid"},body:exportForm})).status,403,"exportación bloquea CSRF");

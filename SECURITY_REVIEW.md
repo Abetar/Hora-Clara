@@ -27,7 +27,7 @@ Hay dos permisos separados, desactivados inicialmente:
 - **Operativo:** un administrador del espacio puede autorizar a la administración central a consultar/exportar su contenido completo: clientes, proyectos, horas, gastos, documentos, pagos, ajustes, diseños, simulaciones y borradores. Incluye información financiera y bancaria; el archivo exige custodia.
 - **Prospección:** autorización por contacto para compartir únicamente nombre, correo y teléfono con el responsable de Hora Clara, para que lo evalúe y contacte como posible cliente propio. No incluye datos fiscales, importes ni documentos. Requiere informar al titular y contar con consentimiento o una base jurídica válida; una casilla del usuario no sustituye automáticamente la autorización del titular.
 
-Se registran actor, versión, fecha y finalidad. Cambiar responsable, versión del aviso o datos identificativos del contacto invalida la autorización correspondiente. La revocación impide nuevas consultas/descargas. Las copias ya descargadas necesitan gestión de bloqueo o supresión fuera del sistema. Las autorizaciones no se trasladan automáticamente mediante respaldos.
+Se registran actor, versión, fecha y finalidad. Cambiar responsable, versión del aviso o datos identificativos del contacto invalida la autorización correspondiente. Eliminar un contacto revoca su permiso comercial para impedir que un respaldo lo reactive. La revocación impide nuevas consultas/descargas. Las copias ya descargadas necesitan gestión de bloqueo o supresión fuera del sistema. Las autorizaciones no se trasladan automáticamente mediante respaldos.
 
 ## Controles comprobados y reforzados
 

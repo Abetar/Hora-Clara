@@ -42,3 +42,5 @@
 - Consentimiento comercial vinculado al contacto exacto; cambios de identidad/contacto invalidan la autorización. Auditoría conserva huella de configuración autorizada.
 - Pasan build, suites originales, simulador, finanzas, contraseñas, seguridad e integración Docker con casos de CSP, límites concurrentes, CSRF, consentimiento y revocación. Navegador integrado en build de producción ficticio: administración claro/oscuro, dashboard, wizard con guardado automático, PDF sin errores de consola y simulador móvil.
 - npm audit completo: cero vulnerabilidades conocidas. Entorno temporal, contenedor y servidores cerrados. Alcance y riesgos pendientes en SECURITY_REVIEW.md; sin certificación ISO ni revisión legal completa.
+
+- Caso final verificado: eliminar un contacto revoca su autorización comercial dentro de la misma transacción; restaurar sus datos no reactiva el permiso. Build e integración completos aprobados nuevamente.
