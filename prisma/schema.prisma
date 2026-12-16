@@ -168,6 +168,7 @@ model Expense {
  @@unique([workspaceId,legacyId])
 }
 model FinancialDocument {
+ deletedAt DateTime?
  creationKey String?
  id String @id @default(cuid())
  workspaceId String

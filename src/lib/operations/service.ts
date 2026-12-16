@@ -106,9 +106,9 @@ export async function mutateOperations(db:PrismaClient,a:Actor,w:string,action:s
    }
    const totals=calculateDocument(input),final=z.boolean().parse(v.final??false);
    const creationKey=!meta.id?z.string().uuid().parse(v.requestId):null;
-   if(creationKey){const previous=await tx.financialDocument.findUnique({where:{workspaceId_creationKey:{workspaceId:w,creationKey}}});if(previous){if(stable(previous.input)!==stable(input))throw new Error("Este borrador ya se creó. Abre su versión guardada desde el historial.");return json(previous);}}
+   if(creationKey){const previous=await tx.financialDocument.findUnique({where:{workspaceId_creationKey:{workspaceId:w,creationKey}}});if(previous){if(previous.deletedAt)throw new Error("Este documento está en la papelera. Restáuralo desde el historial.");if(stable(previous.input)!==stable(input))throw new Error("Este borrador ya se creó. Abre su versión guardada desde el historial.");return json(previous);}}
    let existing=meta.id?await tx.financialDocument.findFirst({where:{id:meta.id,workspaceId:w}}):null;
-   if(meta.id&&(!existing||existing.status!=="DRAFT"||existing.revision!==revision))throw new Error("El documento cambió o ya es definitivo. Duplica para crear otro.");
+   if(meta.id&&(!existing||existing.deletedAt||existing.status!=="DRAFT"||existing.revision!==revision))throw new Error("El documento cambió o ya es definitivo. Duplica para crear otro.");
    if(final&&input.type==="BILL"){
     const sources=input.lines.map(l=>l.source).filter(Boolean);if(new Set(sources).size!==sources.length)throw new Error("Hay conceptos de origen duplicados.");
     for(const source of sources){
@@ -126,15 +126,36 @@ export async function mutateOperations(db:PrismaClient,a:Actor,w:string,action:s
    target=(result as {id:string}).id;
    if(final&&input.type==="BILL")for(const line of input.lines.filter(l=>l.source))await tx.billingClaim.create({data:{workspaceId:w,source:line.source,documentId:target}});
   }else if(action==="duplicate"){
-   const doc=await tx.financialDocument.findFirstOrThrow({where:{workspaceId:w,id:z.string().parse(meta.id)}}),input=documentSchema.parse(doc.input);
+   const doc=await tx.financialDocument.findFirstOrThrow({where:{workspaceId:w,id:z.string().parse(meta.id),deletedAt:null}}),input=documentSchema.parse(doc.input);
    if(input.type==="RECEIPT")throw new Error("Un recibo solo se genera a partir de un pago real.");
    result=await tx.financialDocument.create({data:{workspaceId:w,type:input.type,clientId:doc.clientId,projectId:doc.projectId,date:doc.date,period:doc.period,input:{...input,lines:input.lines.map(l=>({...l,source:""}))}}});target=(result as {id:string}).id;
+  }else if(action==="trashDocument"||action==="restoreDocument"){
+   const id=z.string().min(1).max(200).parse(meta.id),doc=await tx.financialDocument.findFirstOrThrow({where:{workspaceId:w,id}});
+   if(doc.revision!==revision)throw new Error("El documento cambió. Recarga antes de continuar.");
+   if(action==="trashDocument"){
+    if(doc.deletedAt)throw new Error("El documento ya está en la papelera.");
+    if(doc.receiptPaymentId||await tx.documentPayment.count({where:{workspaceId:w,documentId:id}}))throw new Error("El documento está vinculado a pagos y debe conservarse como soporte del cobro.");
+    await tx.financialDocument.update({where:{id},data:{deletedAt:new Date(),revision:{increment:1}}});
+    await tx.billingClaim.deleteMany({where:{workspaceId:w,documentId:id}});
+   }else{
+    if(!doc.deletedAt)throw new Error("El documento ya está fuera de la papelera.");
+    if(doc.status==="ISSUED"&&doc.type==="BILL"){
+     const input=documentSchema.parse(doc.input),sources=input.lines.filter(l=>l.source).map(l=>l.source);
+     if(await tx.billingClaim.count({where:{workspaceId:w,source:{in:sources}}}))throw new Error("No se puede restaurar: alguna actividad o gasto ya se usó en otro documento. Conserva este documento en la papelera para evitar un cobro duplicado.");
+     for(const source of sources){
+      if(source.startsWith("time:")&&!await tx.timeEntry.findFirst({where:{workspaceId:w,id:source.slice(5),clientId:doc.clientId}}))throw new Error("La actividad original ya no está disponible. No se puede restaurar este documento emitido.");
+      if(source.startsWith("expense:")&&!await tx.expense.findFirst({where:{workspaceId:w,id:source.split(":")[1],clientId:doc.clientId}}))throw new Error("El gasto original ya no está disponible. No se puede restaurar este documento emitido.");
+      await tx.billingClaim.create({data:{workspaceId:w,source,documentId:id}});
+     }
+    }
+    await tx.financialDocument.update({where:{id},data:{deletedAt:null,revision:{increment:1}}});
+   }target=id;
   }else if(action==="cancelDocument"){
-   const id=z.string().parse(meta.id),doc=await tx.financialDocument.findFirstOrThrow({where:{workspaceId:w,id}});
+   const id=z.string().parse(meta.id),doc=await tx.financialDocument.findFirstOrThrow({where:{workspaceId:w,id,deletedAt:null}});
    if(doc.revision!==revision)throw new Error("El documento cambió.");if(await tx.documentPayment.count({where:{workspaceId:w,documentId:id}}))throw new Error("El documento tiene pagos y no puede cancelarse sin una corrección contable.");
    await tx.financialDocument.update({where:{id},data:{status:"CANCELLED",revision:{increment:1}}});await tx.billingClaim.deleteMany({where:{workspaceId:w,documentId:id}});target=id;
   }else if(action==="payment"){
-   const data=paymentSchema.parse(raw),doc=await tx.financialDocument.findFirstOrThrow({where:{id:data.documentId,workspaceId:w,type:"BILL",status:"ISSUED"}});
+   const data=paymentSchema.parse(raw),doc=await tx.financialDocument.findFirstOrThrow({where:{id:data.documentId,workspaceId:w,type:"BILL",status:"ISSUED",deletedAt:null}});
    const previous=await tx.documentPayment.findUnique({where:{workspaceId_requestId:{workspaceId:w,requestId:data.requestId}}});
    if(previous){if(previous.documentId!==data.documentId||cents(previous.amount.toString())!==cents(data.amount))throw new Error("La referencia de pago ya fue utilizada.");return json(previous);}
    const paid=await tx.documentPayment.aggregate({where:{workspaceId:w,documentId:doc.id},_sum:{amount:true}}),total=snapshotOf(doc).totals.total;

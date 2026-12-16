@@ -7,7 +7,7 @@ import { requireSuperadmin } from "@/lib/access";
 import { hashPassword } from "@/lib/password";
 import { db } from "@/lib/db";
 import {consumeRateLimit} from "@/lib/security/rate-limit";
-type State = { error: string; temporary?: string };
+type State = { error: string; temporary?: string; success?: string };
 const input = z.discriminatedUnion("action", [
  z.object({ action: z.literal("create"), email: z.email().max(254).transform(v => v.trim().toLowerCase()) }),
  z.object({ action: z.enum(["toggle", "reset", "revoke"]), userId: z.string().cuid() }),
@@ -44,5 +44,5 @@ export async function manage(_: State, form: FormData): Promise<State> {
    await tx.auditEvent.create({ data: { actorId: actor.id, action: value.action.toUpperCase(), targetId } });
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
  } catch { return { error: "No fue posible completar la operación. Revisa duplicados, permisos y referencias, o vuelve a intentarlo." }; }
- revalidatePath("/admin"); revalidatePath("/app"); return { error: "", temporary };
+ revalidatePath("/admin"); revalidatePath("/app"); return { error: "", temporary,success:"Cambios administrativos guardados." };
 }

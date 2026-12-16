@@ -1,4 +1,5 @@
 "use client";
+import {ToastNotice,useToast} from "@/components/toast-provider";
 import PDFPreview from "@/components/pdf-preview";
 import Link from "next/link";
 import {useEffect,useMemo,useRef,useState,useTransition} from "react";
@@ -15,6 +16,7 @@ function initialInput(data:WorkspaceData,doc:DocumentRow|undefined,paymentId?:st
  return {type:payment?"RECEIPT":"BILL",clientId:bill?.clientId??"",projectId:bill?.projectId??null,date:today(),period:today().slice(0,7),lines:[{id:"initial",description:payment?`Pago recibido de ${bill?.folio}`:"",detail:"",qty:1,rate:payment?Number(payment.amount):0,vat:payment?0:data.settings.vat,source:"",unit:payment?"Pago":"Servicio"}],discounts:[],retIsr:payment?0:data.settings.retIsr,retVat:payment?0:data.settings.retVat,notes:"",terms:data.settings.terms,design:data.settings.design,receiptPaymentId:payment?.id??null};
 }
 export default function Wizard({shell,initial,recordId,paymentId}:{shell:ShellProps;initial:WorkspaceData;recordId:string;paymentId?:string}){
+ const notify=useToast();
  const existing=initial.documents.find(d=>d.id===recordId),seed=initialInput(initial,existing,paymentId);
  const [data,setData]=useState(initial),[input,setInput]=useState<DocumentInput>(seed),[doc,setDoc]=useState<DocumentRow|null>(existing??null),[step,setStep]=useState(1),[error,setError]=useState(""),[saveStatus,setSaveStatus]=useState(existing?"Borrador guardado":"Completa cliente y conceptos para guardar"),[previewOpen,setPreviewOpen]=useState(false),[newClient,setNewClient]=useState(false),[busy,start]=useTransition();
  const creationKey=useRef(crypto.randomUUID());
@@ -36,7 +38,7 @@ export default function Wizard({shell,initial,recordId,paymentId}:{shell:ShellPr
  const saveNow=(final=false)=>start(async()=>{
   setError("");const parsed=documentSchema.safeParse(input);if(!parsed.success){setError(parsed.error.issues.map(i=>`${i.path.join(".")}: ${i.message}`).slice(0,3).join(" · "));return;}
   if(!calculation.totals){setError(calculation.error);return;}locked.current=true;
-  try{await queue.current;failed.current=false;const saved=await write(input,final);if(saved){setInput(saved.input);setStep(5);if(final)locked.current=true;else locked.current=false;}else locked.current=false;}
+  try{await queue.current;failed.current=false;const saved=await write(input,final);if(saved){notify(final?"Documento emitido y guardado.":"Borrador guardado correctamente.","success");setInput(saved.input);setStep(5);if(final)locked.current=true;else locked.current=false;}else locked.current=false;}
   catch{setError("No se pudo guardar. Revisa la conexión antes de cerrar.");locked.current=false;}
  });
  const next=()=>{setError("");if(step===1&&(!input.clientId||!/^\d{4}-\d{2}-\d{2}$/.test(input.date))){setError("Selecciona cliente y fecha.");return;}if(step>=2&&!documentSchema.safeParse(input).success){setError("Completa la descripción, cantidad, precio y tasas de cada concepto.");return;}if(step>=3&&calculation.error){setError(calculation.error);return;}setStep(Math.min(5,step+1));};
@@ -51,7 +53,7 @@ export default function Wizard({shell,initial,recordId,paymentId}:{shell:ShellPr
  const totals=calculation.totals,design=input.design;
  const designPatch=(patch:Partial<Design>)=>update("design",{...design,...patch});
  const totalView=<div className="hc-totals" aria-label="Resumen de importes">{[["Subtotal bruto",totals?.subtotalGross],["Descuentos",totals?.discountTotal],["Subtotal neto",totals?.subtotal],["IVA",totals?.vat],["ISR retenido",totals?.retIsr],["IVA retenido",totals?.retVat],["Total · MXN",totals?.total]].map(([label,value])=><div key={label}><span>{label}</span><span>{fmt(value)}</span></div>)}</div>;
- return <WorkspaceShell {...shell} active="documents" title={title} action={<Link href={`/w/${shell.workspaceId}/documents`}>Volver al historial</Link>}><p className="hc-muted" role="status">{readonly?(doc?.status==="CANCELLED"?"Documento cancelado":"Documento emitido"):saveStatus}{doc?.folio?` · ${doc.folio}`:""}</p>{error&&<div className="hc-alert" role="alert">{error}{!readonly&&<button className="hc-secondary" disabled={busy} onClick={()=>saveNow(false)}>Reintentar guardado del borrador</button>}</div>}
+ return <WorkspaceShell {...shell} active="documents" title={title} action={<Link href={`/w/${shell.workspaceId}/documents`}>Volver al historial</Link>}><ToastNotice message={error} tone={error.includes("guardada.")?"success":"error"}/><p className="hc-muted" role="status">{readonly?(doc?.status==="CANCELLED"?"Documento cancelado":"Documento emitido"):saveStatus}{doc?.folio?` · ${doc.folio}`:""}</p>{error&&<div className="hc-alert" role="alert">{error}{!readonly&&<button className="hc-secondary" disabled={busy} onClick={()=>saveNow(false)}>Reintentar guardado del borrador</button>}</div>}
  {readonly?<section className="hc-panel"><p>Documento definitivo. Sus datos, importes y diseño se conservan como fueron emitidos.</p><div className="hc-actions"><a className="hc-linkbutton" href={pdf+"&download"} target="_blank" rel="noreferrer">Descargar PDF</a><Link className="hc-linkbutton" href={`/w/${shell.workspaceId}/documents`}>Registrar pago o duplicar</Link></div>{pdf&&<PDFPreview title="Documento definitivo" url={pdf}/>}</section>:<>
  <nav className="hc-steps" aria-label="Progreso del documento">{["Información","Conceptos","Importes","Diseño","Finalizar"].map((label,i)=><button className="hc-secondary" key={label} aria-current={step===i+1?"step":undefined} disabled={busy||i+1>step&&!documentSchema.safeParse(input).success} onClick={()=>setStep(i+1)}>{i+1}. {label}</button>)}</nav>
  <div className="hc-wizard"><section className="hc-panel">

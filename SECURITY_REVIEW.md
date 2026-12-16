@@ -10,9 +10,9 @@ La entrada pública explica la aplicación; `/app` conserva el acceso directo cu
 
 ## Privacidad y exportación
 
-El aviso está en `/privacy`. Es un borrador mientras falten los datos del responsable. Un aviso genérico no garantiza cumplimiento: la legislación mexicana establece obligaciones de información sobre el responsable, las finalidades y los mecanismos para ejercer derechos. [Texto vigente de la LFPDPPP](https://www.diputados.gob.mx/LeyesBiblio/pdf/LFPDPPP.pdf).
+El aviso está en `/privacy`, versión 2026-12-16.2, con el responsable, domicilio y correo proporcionados por el usuario. Se publica únicamente la identidad necesaria para privacidad, sin RFC ni régimen fiscal. Un aviso genérico no garantiza cumplimiento: la legislación mexicana establece obligaciones de información sobre el responsable, las finalidades y los mecanismos para ejercer derechos. [Texto vigente de la LFPDPPP](https://www.diputados.gob.mx/LeyesBiblio/pdf/LFPDPPP.pdf).
 
-Variables pendientes, sin valores ficticios:
+Variables opcionales para sustituir el perfil público publicado:
 
 ```dotenv
 PRIVACY_CONTROLLER_NAME=
@@ -20,7 +20,7 @@ PRIVACY_CONTROLLER_ADDRESS=
 PRIVACY_CONTACT_EMAIL=
 ```
 
-Mientras no estén completas, el servidor bloquea nuevas autorizaciones y toda consulta/exportación central de contenido. El uso ordinario de los espacios sigue disponible.
+El perfil público ya está completo. Si una variable se define explícitamente vacía, el servidor bloquea nuevas autorizaciones y toda consulta/exportación central de contenido. Completar la identidad no autoriza por sí solo el acceso a ningún espacio ni contacto.
 
 Hay dos permisos separados, desactivados inicialmente:
 
@@ -53,7 +53,7 @@ La referencia técnica es [OWASP ASVS 5.0.0](https://asvs.owasp.org/), aplicada 
 
 ## Riesgos y trabajo operativo pendiente
 
-1. **Antes de activar prospección:** identificar al responsable, habilitar contacto de privacidad, revisar el aviso y contratos con asesoría competente, y establecer cómo se acredita la base jurídica de cada contacto. El bloqueo técnico permanece activo hasta completar la configuración.
+1. **Antes de utilizar datos en prospección:** revisar el aviso y contratos con asesoría competente y establecer cómo se acredita la base jurídica de cada contacto. El responsable y contacto de privacidad ya están identificados; sigue siendo necesaria la autorización separada de cada contacto.
 2. **Prioridad alta:** MFA para administración y cuentas de infraestructura. La aplicación mantiene acceso con contraseña; los límites no sustituyen un segundo factor ni evitan por completo el bloqueo malicioso de una cuenta.
 3. **Infraestructura:** revisar en Vercel/Neon/GitHub MFA, permisos mínimos, acceso a secretos, TLS, regiones, logs, firewall/WAF y alertas. No se acredita su configuración mediante la revisión del código. El límite por IP presupone el proxy de Vercel; un cambio de alojamiento requiere revisarlo. [Documentación de cabeceras de Vercel](https://vercel.com/docs/headers/request-headers).
 4. **Continuidad:** definir RPO/RTO, retención y cifrado de respaldos, ensayar restauración real y comprobar las funciones de recuperación disponibles en el plan contratado. Las pruebas temporales no sustituyen un simulacro con respaldo real.
@@ -61,3 +61,7 @@ La referencia técnica es [OWASP ASVS 5.0.0](https://asvs.owasp.org/), aplicada 
 6. **Capacidad:** exportaciones centrales completas y PDFs se generan en memoria. Los límites reducen repetición, pero volúmenes grandes necesitan paginación o trabajos asíncronos y pruebas de carga. Deben considerarse también los límites de petición y ejecución del alojamiento.
 
 [ISO/IEC 27001:2022](https://www.iso.org/standard/27001) comprende un sistema organizacional de gestión de riesgos, personas, procesos y tecnología. Esta entrega aporta controles técnicos y evidencia para ese trabajo; **no es una certificación ISO ni una garantía de invulnerabilidad o cumplimiento legal**.
+
+## Actualización: eliminación recuperable
+
+La papelera añade una marca de tiempo al registro JSON existente: no duplica contenido ni guarda PDFs. Pagos vinculados impiden eliminar su soporte. Restaurar conserva el snapshot y folio originales, y se bloquea si sus fuentes ya se cobraron en otro documento. Las mutaciones, el PDF, los resúmenes y el respaldo comprueban ese estado. La papelera no es supresión definitiva ni sustituye un procedimiento ARCO.

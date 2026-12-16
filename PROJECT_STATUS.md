@@ -44,3 +44,10 @@
 - npm audit completo: cero vulnerabilidades conocidas. Entorno temporal, contenedor y servidores cerrados. Alcance y riesgos pendientes en SECURITY_REVIEW.md; sin certificación ISO ni revisión legal completa.
 
 - Caso final verificado: eliminar un contacto revoca su autorización comercial dentro de la misma transacción; restaurar sus datos no reactiva el permiso. Build e integración completos aprobados nuevamente.
+
+## Privacidad identificada, avisos y papelera
+- Responsable, domicilio y correo de privacidad proporcionados expresamente por el usuario incorporados como perfil público; versión 2026-12-16.2. RFC y régimen fiscal no se publican en el aviso. Variables opcionales permiten sustituir el perfil; vacías lo bloquean. No se otorgan autorizaciones de contenido/prospección por completar la identidad.
+- Notificaciones globales fijas, con cierre, colores/roles de éxito, error y aviso; errores persistentes, confirmaciones temporales pausables al enfocar o pasar el puntero. Operaciones, wizard, administración, importaciones y privacidad.
+- Papelera por deletedAt sobre el mismo registro JSON; no duplica archivo ni almacena PDF. Eliminar/restaurar con revisión, auditoría y pertenencia al espacio. No permite eliminar soporte vinculado a pagos. Mantiene folios y snapshots, excluye papelera de resúmenes y PDF, libera/revalida fuentes de cobro al eliminar/restaurar. Respaldo nativo conserva papelera sin reclamar fuentes eliminadas.
+- Migración aditiva 202612160005_document_trash; sin eliminación material de datos ni retención automática.
+- Verificados build, finanzas, seguridad e integración PostgreSQL temporal con papelera, pagos concurrentes, rechazo de restauración duplicada y respaldo. Navegador integrado: error de proyecto con historial visible al final de página, eliminar/restaurar cotización con confirmación, y error de restauración en móvil. Sin errores de consola observados.

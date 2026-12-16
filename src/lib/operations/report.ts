@@ -4,7 +4,7 @@ import type {WorkspaceData} from "./types";
 export function monthlyReport(data:WorkspaceData,month:string,clientId=""){
  const match=(row:{clientId:string|null})=>!clientId||row.clientId===clientId;
  const entries=data.entries.filter(x=>x.date.startsWith(month)&&match(x)),expenses=data.expenses.filter(x=>applies(x,month)&&match(x));
- const docs=data.documents.filter(x=>x.status==="ISSUED"&&x.type==="BILL"&&match(x));
+ const docs=data.documents.filter(x=>!x.deletedAt&&x.status==="ISSUED"&&x.type==="BILL"&&match(x));
  const byId=new Map(docs.map(x=>[x.id,x])),expenseIds=new Set(data.expenses.filter(match).map(x=>x.id));
  const paid=data.payments.filter(p=>p.date.startsWith(month)&&byId.has(p.documentId)),expensePaid=data.expensePayments.filter(p=>p.date.startsWith(month)&&expenseIds.has(p.expenseId));
  const sum=(xs:bigint[])=>xs.reduce((a,b)=>a+b,0n),worked=entries.reduce((s,x)=>s.plus(x.hours),new D(0)).toFixed(2),billed=entries.reduce((s,x)=>s.plus(x.billed),new D(0)).toFixed(2);
