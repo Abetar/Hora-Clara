@@ -1,0 +1,23 @@
+# Estado de Hora Clara
+
+## Base y conservación
+- Repositorio original conservado: HEAD eb09f14, etiqueta hora-clara-pre-fullstack-20261215. Archivos estáticos originales sin modificar; sin despliegue público ni push.
+- Next 16.5.2, React 19.3.1, Prisma 7.10.1/PostgreSQL, Auth.js estable, Argon2id. Acceso con un espacio directo; selección solo para varios. Sesiones revocables y permisos comprobados en servidor.
+- Migraciones aditivas identity, simulator y 202612160002_operations aplicadas al entorno Neon configurado. Sin reemplazar registros ni credenciales.
+
+## Módulos implementados y accesibles
+- Simulador Decimal, borradores y escenarios por espacio; tarifas originales e ISR 2026 sin extrapolar otros años.
+- Clientes/datos fiscales, proyectos y tarifas particulares; horas manuales y cronómetro persistente con pausa/reanudación y registro transaccional; CSV.
+- Gastos únicos, mensuales y anuales, costos internos/trasladables, pagos parciales, deducibilidad/acreditamiento y prevención de cobro repetido por periodo.
+- Documentos: cotización, cuenta de cobro y recibo vinculado a un pago real. Wizard de cinco pasos con cliente inline, importación selectiva de horas/gastos, conceptos manuales/reordenables, descuentos múltiples/seleccionados/generales, impuestos y diseños.
+- Borradores automáticos en PostgreSQL, revisiones optimistas, finalización con folios transaccionales, copias históricas inmutables, duplicación, cancelación controlada, pagos parciales y saldos derivados.
+- Tres diseños base y plantillas guardadas, logo/colores/tipografía/columnas/notas/banco/pie. PDF vectorial multipágina con tabla repetida y acentos. Vista previa interna PDF.js del mismo PDF descargable.
+- Resumen distingue horas facturables, documentos emitidos y dinero recibido; descuentos separados de gastos; CSV. Ajustes comerciales/fiscales/bancarios con permiso ADMIN del espacio.
+- Exportación/restauración JSON completa sin usuarios/secretos, vista previa, deduplicación, conflictos y transacción. Formatos originales base v1, documentos v2 e integral v1; preserva folios/importes/IDs de origen. Borrador histórico con datos incompletos bloquea toda la importación con error específico; no se omite silenciosamente. Cronómetro restaurado pausado al instante del respaldo.
+- Compartir diseños mediante hora-clara-template v1 JSON: exportación/importación con validación y vista previa, sin registros financieros. No hay intercambio directo entre espacios en nube.
+
+## Verificación y siguiente acción
+- Pasan TypeScript, build, cuatro suites originales, seis pruebas de simulador y seis financieras, integración PostgreSQL temporal de todos los módulos, PDF multipágina, restauración nativa/histórica, idempotencia, aislamiento, concurrencia de folios y pagos.
+- Navegador integrado: accesos de todos los módulos, cliente CRUD en Neon, wizard/borrador/descuento/diseño/PDF, reabrir desde historial, menú móvil y vista previa móvil. Corregidos lectura transaccional secuencial, acentos y superposición del menú.
+- npm audit: cero vulnerabilidades conocidas. Datos temporales de revisión retirados. Cerrar el servidor al terminar cada revisión, como pidió el usuario.
+- Siguiente: validar un respaldo real del usuario y revisar cualquier caso específico de su operación. No certificar paridad fiscal universal, timbrado CFDI ni disponibilidad de producción; no están dentro de esta etapa.

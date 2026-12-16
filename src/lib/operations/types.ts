@@ -1,0 +1,11 @@
+import type {DocumentInput,Settings,Design} from "./schema";
+import type {Snapshot} from "./service";
+export type ClientRow={id:string;name:string;phone:string;email:string;rate:string|null;fiscal:{legalName:string;rfc:string;regime:string;postal:string;address:string;cfdi:string};revision:number};
+export type ProjectRow={id:string;name:string;clientId:string;revision:number};
+export type EntryRow={id:string;clientId:string;projectId:string|null;date:string;task:string;hours:string;billed:string;rate:string;revision:number};
+export type ExpenseRow={id:string;clientId:string|null;projectId:string|null;name:string;month:string;end:string;frequency:string;qty:string;unit:string;vat:string;recharge:boolean;deductible:boolean;creditable:boolean;revision:number};
+export type DocumentRow={id:string;type:string;status:string;clientId:string;projectId:string|null;date:string;period:string;folio:string|null;input:DocumentInput;snapshot:Snapshot|null;revision:number};
+export type PaymentRow={id:string;documentId:string;date:string;amount:string;note:string};
+export type ExpensePaymentRow={id:string;expenseId:string;period:string;date:string;amount:string;note:string};
+export type TimerRow={startedAt:string|null;elapsedMs:string;revision:number};
+export type WorkspaceData={discountPresets:{id:string;name:string;input:{name:string;reason:string;type:"FIXED"|"PERCENT";value:number}}[];clients:ClientRow[];projects:ProjectRow[];entries:EntryRow[];expenses:ExpenseRow[];documents:DocumentRow[];payments:PaymentRow[];expensePayments:ExpensePaymentRow[];templates:{id:string;name:string;version:number;input:Design}[];settings:Settings;settingsRevision:number;timer:TimerRow|null;role:string;claims:{source:string;documentId:string}[]};

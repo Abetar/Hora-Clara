@@ -59,3 +59,37 @@ Pruebas de cálculo en Node y pruebas de interfaz en Chromium mediante HTML/CSS/
 - El motor fiscal (`tax.js`), la clave `hora-clara-v1` y el formato de respaldo JSON versión 1 permanecen intactos. Exporta un respaldo antes de actualizar.
 - Referencia: [Apple Human Interface Guidelines — Layout](https://developer.apple.com/design/human-interface-guidelines/layout) y [Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars). No utiliza recursos gráficos propietarios de Apple.
 - Pruebas: `node test-tax.js`; interfaz Chromium con HTML/CSS/JS reales y almacenamiento de prueba (navegación a servidores locales bloqueada por el entorno). Probadas edición, cálculo, escenarios, registros, gastos, resumen, respaldo JSON y anchos 320/390/768 px. Falta verificar persistencia y renderizado en Safari/iOS y en el despliegue definitivo.
+
+
+## Migración full-stack (en desarrollo)
+
+La implementación estática 2.3 permanece intacta. La aplicación Next.js incluye los módulos operativos y el asistente de documentos. La implementación estática se conserva como referencia y respaldo; no desplegar públicamente sin autorización.
+
+Node 22 LTS. `npm ci`, `npm run db:generate`, `npm run dev`.
+Configurar `.env` local (ignorado por Git) a partir de `.env.example`; usar una base Neon **de desarrollo** con TLS. Para el CLI de Prisma y bootstrap usar `.env` o variables de entorno del proceso; `.env.local` solo lo carga Next automáticamente.
+
+`AUTH_SECRET`: generar un secreto aleatorio de al menos 32 bytes. `NEXTAUTH_URL`: origen de la app (HTTPS en producción).
+Tras revisar la migración SQL, aplicar con `npm run db:deploy` únicamente al entorno autorizado. `npm run bootstrap` crea el primer superadministrador y un espacio propio solo si no existen usuarios. Retirar `BOOTSTRAP_ADMIN_PASSWORD` al terminar; cambiar la contraseña temporal al primer acceso.
+
+`npm test` conserva las cuatro suites originales. `npm run test:auth` verifica Argon2id. `npm run typecheck` y `npm run build` verifican la base nueva. Estas pruebas no sustituyen las pruebas de autenticación, concurrencia y aislamiento contra PostgreSQL.
+
+Auth.js se usa mediante su paquete estable `next-auth` 4.24.15 y sesiones JWT de 8 horas. Cada acceso protegido consulta estado y `sessionVersion` en PostgreSQL; cambiar contraseña, desactivar o revocar invalida sesiones. Sin OAuth ni registro público. Crear espacios desde el panel global no concede membresía al administrador.
+
+La integración local se ejecuta con `npm run test:integration` después del build; requiere Docker y la imagen `postgres:17-alpine`. Crea y elimina un contenedor propio, sin volúmenes, en localhost (puertos 55437 y 3218). Comprueba autenticación, aislamiento y revocación sobre PostgreSQL real; no usa Neon ni datos existentes.
+Prisma 7 usa el adaptador oficial PostgreSQL y `prisma.config.ts`. El override de `effect` 3.22.1 corrige una vulnerabilidad transitiva del CLI.
+
+### Simulador migrado
+
+Disponible dentro de cada espacio. Borradores guardados en PostgreSQL por miembro; escenarios reutilizables por espacio con control de revisión. `npm run test:simulator` comprueba paridad con el motor original y redondeo decimal HALF_UP. Las tablas fiscales heredadas solo estiman ISR 2026; no se extrapolan años.
+
+La opción «Importar simulaciones de la versión anterior» acepta respaldos base v1 e integrales v1. Muestra vista previa e importa exclusivamente simulaciones guardadas; no reemplaza el respaldo completo ni importa horas/documentos. Los identificadores de origen permiten omitir duplicados sin sobrescribirlos.
+
+`DATABASE_URL_UNPOOLED` es opcional para migraciones con conexión directa; si falta se usa `DATABASE_URL`. No es necesario ejecutar nuevamente el bootstrap al actualizar módulos.
+
+### Módulos operativos y documentos
+
+Desde cada espacio están disponibles Horas, Gastos, Clientes y proyectos, Documentos y cobros, Resumen mensual y Ajustes. Documentos → Crear documento abre el wizard de cinco pasos; sus borradores se guardan en PostgreSQL. Los PDF definitivos conservan datos y diseño históricos. Los recibos requieren un pago real, y el resumen no duplica ingresos al emitir documentos.
+
+En Ajustes se exportan/importan respaldos completos y diseños JSON. Se reconocen los formatos históricos base v1, documentos v2 e integral v1. La importación muestra vista previa, conserva identificadores de origen, omite duplicados idénticos y rechaza conflictos sin importación parcial. Si hay un borrador histórico con datos pero sin cliente/fecha/periodo, hay que completarlo en la versión original antes de importar. Los cronómetros se restauran pausados para no sumar tiempo posterior al respaldo.
+
+`npm run dev` prepara automáticamente los activos públicos de PDF.js y abre Next.js. `npm run test:finance` comprueba descuentos y redondeo; `npm run test:integration` verifica CRUD, PDF multipágina, recibos/pagos, folios concurrentes, restauración y aislamiento sobre PostgreSQL temporal.

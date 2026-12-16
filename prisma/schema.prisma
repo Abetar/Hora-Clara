@@ -1,0 +1,282 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+}
+enum WorkspaceRole {
+  ADMIN
+  OPERATOR
+}
+model User {
+  id String @id @default(cuid())
+  email String @unique
+  passwordHash String
+  active Boolean @default(true)
+  superadmin Boolean @default(false)
+  mustChangePassword Boolean @default(true)
+  sessionVersion Int @default(0)
+  createdAt DateTime @default(now())
+  memberships Membership[]
+}
+model Workspace {
+  id String @id @default(cuid())
+  name String
+  createdAt DateTime @default(now())
+  discountPresets DiscountPreset[]
+  clients Client[]
+  projects Project[]
+  entries TimeEntry[]
+  expenses Expense[]
+  documents FinancialDocument[]
+  templates DocumentTemplate[]
+  payments DocumentPayment[]
+  expensePayments ExpensePayment[]
+  claims BillingClaim[]
+  settings WorkspaceSettings?
+  sequences DocumentSequence[]
+  simulations Simulation[]
+  memberships Membership[]
+}
+model Membership {
+  userId String
+  workspaceId String
+  role WorkspaceRole @default(OPERATOR)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  draft SimulationDraft?
+  timer WorkTimer?
+  @@id([userId, workspaceId])
+  @@index([workspaceId])
+}
+model LoginBucket {
+  key String @id
+  attempts Int @default(0)
+  expiresAt DateTime
+}
+model AuditEvent {
+  id String @id @default(cuid())
+  actorId String
+  action String
+  targetId String
+  createdAt DateTime @default(now())
+  @@index([createdAt])
+}
+
+model Simulation {
+  legacyId String?
+  id String @id @default(cuid())
+  workspaceId String
+  name String
+  input Json
+  revision Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  @@index([workspaceId, updatedAt])
+  @@unique([workspaceId, legacyId])
+}
+model SimulationDraft {
+  userId String
+  workspaceId String
+  input Json
+  revision Int @default(1)
+  updatedAt DateTime @updatedAt
+  membership Membership @relation(fields: [userId, workspaceId], references: [userId, workspaceId], onDelete: Cascade)
+  @@id([userId, workspaceId])
+}
+
+model Client {
+ legacyId String?
+ id String @id @default(cuid())
+ workspaceId String
+ name String
+ email String @default("")
+ phone String @default("")
+ rate Decimal? @db.Decimal(20, 2)
+ fiscal Json
+ projects Project[] @relation("ClientProjects")
+ entries TimeEntry[] @relation("ClientEntries")
+ expenses Expense[] @relation("ClientExpenses")
+ documents FinancialDocument[] @relation("ClientDocuments")
+ revision Int @default(1)
+ workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Cascade)
+ @@unique([workspaceId,id])
+ @@unique([workspaceId,legacyId])
+ @@unique([workspaceId,name])
+}
+model Project {
+ legacyId String?
+ id String @id @default(cuid())
+ workspaceId String
+ clientId String
+ name String
+ client Client @relation("ClientProjects",fields:[workspaceId,clientId],references:[workspaceId,id],onDelete:Restrict)
+ entries TimeEntry[] @relation("ProjectEntries")
+ expenses Expense[] @relation("ProjectExpenses")
+ documents FinancialDocument[] @relation("ProjectDocuments")
+ revision Int @default(1)
+ workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Cascade)
+ @@unique([workspaceId,id])
+ @@unique([workspaceId,legacyId])
+ @@unique([workspaceId,clientId,id])
+ @@unique([workspaceId,clientId,name])
+}
+model TimeEntry {
+ legacyId String?
+ id String @id @default(cuid())
+ workspaceId String
+ clientId String
+ projectId String?
+ date String
+ task String
+ hours Decimal @db.Decimal(12,4)
+ billed Decimal @db.Decimal(12,4)
+ rate Decimal @db.Decimal(20,2)
+ client Client @relation("ClientEntries",fields:[workspaceId,clientId],references:[workspaceId,id],onDelete:Restrict)
+ project Project? @relation("ProjectEntries",fields:[workspaceId,clientId,projectId],references:[workspaceId,clientId,id],onDelete:Restrict)
+ revision Int @default(1)
+ workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Cascade)
+ @@unique([workspaceId,id])
+ @@unique([workspaceId,legacyId])
+ @@index([workspaceId,date])
+}
+model Expense {
+ legacyId String?
+ id String @id @default(cuid())
+ workspaceId String
+ clientId String?
+ projectId String?
+ name String
+ month String
+ end String @default("")
+ frequency String @default("ONCE")
+ qty Decimal @db.Decimal(12,4)
+ unit Decimal @db.Decimal(20,2)
+ vat Decimal @db.Decimal(10,6)
+ recharge Boolean @default(false)
+ deductible Boolean @default(true)
+ creditable Boolean @default(true)
+ client Client? @relation("ClientExpenses",fields:[workspaceId,clientId],references:[workspaceId,id],onDelete:Restrict)
+ project Project? @relation("ProjectExpenses",fields:[workspaceId,clientId,projectId],references:[workspaceId,clientId,id],onDelete:Restrict)
+ payments ExpensePayment[]
+ revision Int @default(1)
+ workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Cascade)
+ @@unique([workspaceId,id])
+ @@unique([workspaceId,legacyId])
+}
+model FinancialDocument {
+ creationKey String?
+ id String @id @default(cuid())
+ workspaceId String
+ type String @default("BILL")
+ status String @default("DRAFT")
+ clientId String
+ projectId String?
+ date String
+ period String
+ folio String?
+ input Json
+ snapshot Json?
+ client Client @relation("ClientDocuments",fields:[workspaceId,clientId],references:[workspaceId,id],onDelete:Restrict)
+ project Project? @relation("ProjectDocuments",fields:[workspaceId,clientId,projectId],references:[workspaceId,clientId,id],onDelete:Restrict)
+ receiptPayment DocumentPayment? @relation("PaymentReceipts",fields:[workspaceId,receiptPaymentId],references:[workspaceId,id],onDelete:Restrict)
+ revision Int @default(1)
+ receiptPaymentId String?
+ legacyId String?
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Cascade)
+ payments DocumentPayment[] @relation("DocumentPayments")
+ claims BillingClaim[]
+ @@unique([workspaceId,id])
+ @@unique([workspaceId,folio])
+ @@unique([workspaceId,creationKey])
+ @@unique([workspaceId,receiptPaymentId])
+ @@unique([workspaceId,legacyId])
+ @@index([workspaceId,period])
+}
+model BillingClaim {
+ workspaceId String
+ source String
+ documentId String
+ workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Cascade)
+ document FinancialDocument @relation(fields:[workspaceId,documentId],references:[workspaceId,id],onDelete:Cascade)
+ @@id([workspaceId,source])
+}
+model DocumentPayment {
+ legacyId String?
+ id String @id @default(cuid())
+ workspaceId String
+ documentId String
+ date String
+ amount Decimal @db.Decimal(20,2)
+ note String @default("")
+ requestId String
+ workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Cascade)
+ receipts FinancialDocument[] @relation("PaymentReceipts")
+ document FinancialDocument @relation("DocumentPayments",fields:[workspaceId,documentId],references:[workspaceId,id],onDelete:Restrict)
+ @@unique([workspaceId,id])
+ @@unique([workspaceId,legacyId])
+ @@unique([workspaceId,requestId])
+ @@index([workspaceId,date])
+}
+model ExpensePayment {
+ legacyId String?
+ id String @id @default(cuid())
+ workspaceId String
+ expenseId String
+ period String
+ date String
+ amount Decimal @db.Decimal(20,2)
+ note String @default("")
+ requestId String
+ expense Expense @relation(fields:[workspaceId,expenseId],references:[workspaceId,id],onDelete:Restrict)
+ workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Cascade)
+ @@unique([workspaceId,id])
+ @@unique([workspaceId,legacyId])
+ @@unique([workspaceId,requestId])
+ @@index([workspaceId,date])
+}
+model WorkspaceSettings {
+ workspaceId String @id
+ input Json
+ revision Int @default(1)
+ workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Cascade)
+}
+model DocumentTemplate {
+ id String @id @default(cuid())
+ workspaceId String
+ name String
+ input Json
+ version Int @default(1)
+ workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Cascade)
+ @@unique([workspaceId,id])
+}
+model DocumentSequence {
+ workspaceId String
+ type String
+ year Int
+ next Int @default(1)
+ workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Cascade)
+ @@id([workspaceId,type,year])
+}
+model WorkTimer {
+ userId String
+ workspaceId String
+ startedAt DateTime?
+ elapsedMs BigInt @default(0)
+ revision Int @default(1)
+ membership Membership @relation(fields:[userId,workspaceId],references:[userId,workspaceId],onDelete:Cascade)
+ @@id([userId,workspaceId])
+}
+
+model DiscountPreset {
+ id String @id @default(cuid())
+ workspaceId String
+ name String
+ input Json
+ workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Cascade)
+ @@unique([workspaceId,id])
+ @@unique([workspaceId,name])
+}
