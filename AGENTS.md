@@ -3,7 +3,7 @@
 - Migración incremental en el mismo repositorio. Los archivos estáticos originales permanecen intactos hasta verificar paridad y respaldos.
 - Next App Router / TypeScript / Tailwind; Prisma PostgreSQL (Neon); Auth.js estable con credenciales y JWT revocable mediante sessionVersion.
 - Toda operación protegida verifica usuario activo, versión de sesión y cambio de contraseña; acceso financiero exige Membership explícita incluso para superadmin.
-- Nunca versionar secretos ni registrar contraseñas. Sin registro público, OAuth, timbrado CFDI ni despliegue público autorizado.
+- Nunca versionar secretos ni registrar contraseñas. Sin registro público, OAuth, timbrado CFDI ; publicación a producción autorizada por el usuario para UI, landing y posteriores mejoras de seguridad.
 - Documentos: cálculos centrales precisos, descuentos antes de impuestos por concepto, snapshots definitivos inmutables, pagos separados de ingresos proyectados.
 - No ejecutar cambios destructivos en producción. Importación futura transaccional con vista previa y validación de formatos originales.
 - Búsquedas dirigidas, parches incrementales, comunicación breve; no declarar paridad sin pruebas.

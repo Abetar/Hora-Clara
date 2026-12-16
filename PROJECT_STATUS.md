@@ -21,3 +21,9 @@
 - Navegador integrado: accesos de todos los módulos, cliente CRUD en Neon, wizard/borrador/descuento/diseño/PDF, reabrir desde historial, menú móvil y vista previa móvil. Corregidos lectura transaccional secuencial, acentos y superposición del menú.
 - npm audit: cero vulnerabilidades conocidas. Datos temporales de revisión retirados. Cerrar el servidor al terminar cada revisión, como pidió el usuario.
 - Siguiente: validar un respaldo real del usuario y revisar cualquier caso específico de su operación. No certificar paridad fiscal universal, timbrado CFDI ni disponibilidad de producción; no están dentro de esta etapa.
+
+## Renovación visual · 16 diciembre 2026
+- Tema global persistente compartido por operación, login y administración; botones, tarjetas, espacios, estados de foco y animaciones con movimiento reducido.
+- Administración organizada en personas, espacios/permisos y actividad. Logo de Ajustes como predeterminado, cambio puntual opcional en el wizard; elegir plantilla conserva el logo del documento.
+- TypeScript, build e integración PostgreSQL temporal aprobados. Navegador integrado: login y persistencia de ambos temas. Sin modificar datos financieros ni esquema.
+- Usuario autoriza push directo a producción. Siguiente: landing y privacidad con finalidad comercial opcional bloqueada hasta completar identidad/contacto; después revisión de seguridad.
