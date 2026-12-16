@@ -37,6 +37,7 @@ model Workspace {
   sequences DocumentSequence[]
   simulations Simulation[]
   memberships Membership[]
+  sharingGrants DataSharingGrant[]
 }
 model Membership {
   userId String
@@ -279,4 +280,17 @@ model DiscountPreset {
  workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Cascade)
  @@unique([workspaceId,id])
  @@unique([workspaceId,name])
+}
+
+model DataSharingGrant {
+ workspaceId String
+ scope String
+ subjectId String @default("")
+ enabled Boolean @default(false)
+ noticeVersion String
+ controllerFingerprint String
+ actorId String
+ changedAt DateTime @default(now())
+ workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Cascade)
+ @@id([workspaceId,scope,subjectId])
 }

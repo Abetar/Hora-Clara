@@ -27,3 +27,10 @@
 - Administración organizada en personas, espacios/permisos y actividad. Logo de Ajustes como predeterminado, cambio puntual opcional en el wizard; elegir plantilla conserva el logo del documento.
 - TypeScript, build e integración PostgreSQL temporal aprobados. Navegador integrado: login y persistencia de ambos temas. Sin modificar datos financieros ni esquema.
 - Usuario autoriza push directo a producción. Siguiente: landing y privacidad con finalidad comercial opcional bloqueada hasta completar identidad/contacto; después revisión de seguridad.
+
+## Landing, privacidad y datos centrales
+- Página pública en /; entrada operativa en /app con acceso directo al único espacio. Aviso genérico en /privacy marcado como borrador si faltan responsable, domicilio o correo.
+- Datos centrales separados: autorización operativa por espacio y prospección individual por contacto. Sin autorización implícita para superadmin; cambios comprobados con membresía ADMIN y sesión vigente. Opt-in no premarcado, revisión optimista, revocación y auditoría.
+- La identidad del responsable y versión del aviso vinculan las autorizaciones; cambiar cualquiera exige renovar. Privacidad incompleta bloquea nuevas altas y toda consulta/exportación central. Usuarios existentes no comparten datos por defecto.
+- Exportaciones JSON por POST, origen público verificado, sin caché ni credenciales. Prospección solo nombre/correo/teléfono; exportación operativa incluye los módulos completos del espacio autorizado. Las descargas anteriores requieren gestión de supresión fuera de la aplicación.
+- Migración aditiva 202612160003_sharing sin modificar tablas financieras. No se habilita prospección al aplicar la migración.
