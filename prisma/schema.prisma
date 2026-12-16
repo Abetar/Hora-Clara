@@ -54,6 +54,7 @@ model LoginBucket {
   key String @id
   attempts Int @default(0)
   expiresAt DateTime
+  @@index([expiresAt])
 }
 model AuditEvent {
   id String @id @default(cuid())

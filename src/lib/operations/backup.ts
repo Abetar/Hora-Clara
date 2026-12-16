@@ -1,4 +1,5 @@
 import {createHash} from "node:crypto";
+import {assertJsonBudget} from "../security/json";
 import {z} from "zod";
 import {Prisma,type PrismaClient} from "@prisma/client";
 import {discountPresetSchema,clientSchema,projectSchema,entrySchema,expenseSchema,documentSchema,settingsSchema,designSchema,defaultDesign,defaultSettings,paymentSchema,expensePaymentSchema} from "./schema";
@@ -15,6 +16,7 @@ const hash=(s:string)=>createHash("sha256").update(s).digest("hex");
 const canonical=(v:unknown):string=>JSON.stringify(v&&typeof v==="object"?Array.isArray(v)?v.map(x=>JSON.parse(canonical(x))):Object.fromEntries(Object.entries(v).sort(([a],[b])=>a.localeCompare(b)).map(([k,x])=>[k,JSON.parse(canonical(x))])):v??null);
 export async function exportBackup(db:PrismaClient,a:{id:string;sessionVersion:number},w:string){const data=await readOperations(db,a,w);const simulations=await db.simulation.findMany({where:{workspaceId:w}});const timer=data.timer?{elapsedMs:(BigInt(data.timer.elapsedMs)+(data.timer.startedAt?BigInt(Math.max(0,Date.now()-new Date(String(data.timer.startedAt)).getTime())):0n)).toString()}:null;return {format:"hora-clara-cloud",version:1,workspaceId:w,exportedAt:new Date().toISOString(),data:{timer,discountPresets:data.discountPresets,clients:data.clients,projects:data.projects,entries:data.entries,expenses:data.expenses,documents:data.documents,payments:data.payments,expensePayments:data.expensePayments,templates:data.templates,settings:data.settings,simulations}};}
 export function normalizeBackup(raw:unknown,w:string){
+ assertJsonBudget(raw);
  const envelope=object.parse(raw),native=envelope.format==="hora-clara-cloud";
  if(native&&envelope.version!==1)throw new Error("Versión de respaldo no compatible.");
  const same=native&&envelope.workspaceId===w,map=(kind:string,id:unknown)=>same?str(id):"imp_"+hash(w+"|"+kind+"|"+str(id)).slice(0,32);

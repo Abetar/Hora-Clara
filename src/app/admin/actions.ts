@@ -6,6 +6,7 @@ import { Prisma } from "@prisma/client";
 import { requireSuperadmin } from "@/lib/access";
 import { hashPassword } from "@/lib/password";
 import { db } from "@/lib/db";
+import {consumeRateLimit} from "@/lib/security/rate-limit";
 type State = { error: string; temporary?: string };
 const input = z.discriminatedUnion("action", [
  z.object({ action: z.literal("create"), email: z.email().max(254).transform(v => v.trim().toLowerCase()) }),
@@ -17,6 +18,7 @@ export async function manage(_: State, form: FormData): Promise<State> {
  const actor = await requireSuperadmin();
  const parsed = input.safeParse(Object.fromEntries(form));
  if (!parsed.success) return { error: "Revisa los campos requeridos." };
+ if(!await consumeRateLimit(db,"admin-change",actor.id,30,300))return {error:"Demasiadas operaciones. Espera unos minutos y vuelve a intentarlo."};
  const value = parsed.data;
  let temporary: string | undefined; let passwordHash: string | undefined;
  if (value.action === "create" || value.action === "reset") { temporary = randomBytes(18).toString("base64url"); passwordHash = await hashPassword(temporary); }
@@ -42,5 +44,5 @@ export async function manage(_: State, form: FormData): Promise<State> {
    await tx.auditEvent.create({ data: { actorId: actor.id, action: value.action.toUpperCase(), targetId } });
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
  } catch { return { error: "No fue posible completar la operación. Revisa duplicados, permisos y referencias, o vuelve a intentarlo." }; }
- revalidatePath("/admin"); revalidatePath("/"); return { error: "", temporary };
+ revalidatePath("/admin"); revalidatePath("/app"); return { error: "", temporary };
 }

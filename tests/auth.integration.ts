@@ -1,3 +1,4 @@
+import {consumeRateLimit} from "../src/lib/security/rate-limit";
 import {setSharing,centralExport,sharingDashboard} from "../src/lib/privacy/service";
 import {mutateOperations,readOperations,snapshotOf} from "../src/lib/operations/service";
 import {exportBackup,importBackup} from "../src/lib/operations/backup";
@@ -23,6 +24,7 @@ const url = `postgresql://postgres:${password}@127.0.0.1:${dbPort}/hc_test`;
 const privacyTest={PRIVACY_CONTROLLER_NAME:"Operador de prueba",PRIVACY_CONTROLLER_ADDRESS:"Domicilio ficticio de prueba",PRIVACY_CONTACT_EMAIL:"privacy@example.invalid"};
 Object.assign(process.env,privacyTest);
 const env = { ...process.env, DATABASE_URL: url, DATABASE_URL_UNPOOLED: url, AUTH_SECRET: randomBytes(48).toString("base64"), NEXTAUTH_URL: base, BOOTSTRAP_ADMIN_EMAIL: "admin@example.invalid", BOOTSTRAP_ADMIN_PASSWORD: adminPassword };
+process.env.AUTH_SECRET=env.AUTH_SECRET;
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
 let server: ChildProcess | undefined, created = false;
 const pause = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -71,12 +73,22 @@ async function main() {
   const anonymous = new Browser();
   assert.equal((await anonymous.request("/")).status,200,"landing pública sin login");
   assert.equal((await anonymous.request("/privacy")).status,200,"aviso público");
+  const first=await anonymous.request("/login"),csp=first.headers.get("content-security-policy")??"",html=await first.text();
+  const nonce=/nonce-([^' ]+)/.exec(csp)?.[1];assert.ok(nonce);assert.ok(html.includes(`nonce="${nonce}"`),"scripts llevan el nonce de la política");assert.ok(!csp.includes("'unsafe-eval'"),"producción sin eval");
+  assert.notEqual((await anonymous.request("/login")).headers.get("content-security-policy"),csp,"nonce nuevo por solicitud");
+  assert.equal(first.headers.get("strict-transport-security"),"max-age=31536000");assert.match(first.headers.get("cache-control")??"",/no-store/);
+  const limits=await Promise.all(Array.from({length:12},()=>consumeRateLimit(db,"test-concurrent","same-subject",5,900)));assert.equal(limits.filter(Boolean).length,5,"límite atómico entre solicitudes concurrentes");
+
   assert.equal((await anonymous.request("/admin")).headers.get("location"),"/login");
   assert.equal((await anonymous.request("/register")).status,404);
   const a = new Browser(); await a.login(admin.email,adminPassword);
   assert.equal((await a.session()).user?.id,admin.id);
   assert.equal((await a.request("/app")).headers.get("location"),"/password");
   const passwordPage = await (await a.request("/password")).text();
+  await Promise.all(Array.from({length:5},()=>consumeRateLimit(db,"password-change",admin.id,5,900)));
+  const blockedPassword=actionForm(passwordPage,'name="current"');blockedPassword.set("current",adminPassword);blockedPassword.set("password","a-strong-test-password-123");blockedPassword.set("confirmation","a-strong-test-password-123");
+  assert.match(await (await a.request("/password",{method:"POST",headers:{origin:base},body:blockedPassword})).text(),/Demasiados intentos/);await db.loginBucket.deleteMany();
+
   const passwordForm = actionForm(passwordPage,'name="current"');
   const newPassword = randomBytes(24).toString("hex");
   passwordForm.set("current",adminPassword); passwordForm.set("password",newPassword); passwordForm.set("confirmation",newPassword);
@@ -194,6 +206,8 @@ async function main() {
   const leads=await centralExport(db,actor,"PROSPECTING");
   assert.equal(leads.data.length,1);assert.equal("documents" in leads.data[0],false,"prospección no entrega finanzas");assert.equal("fiscal" in leads.data[0],false);
   assert.equal((await centralExport(db,actor,"OPERATIONS")).data.length,0,"opt-in comercial no autoriza operaciones");
+  await db.client.update({where:{id:cid},data:{email:"other@example.invalid"}});assert.equal((await centralExport(db,actor,"PROSPECTING")).data.length,0,"cambiar el contacto invalida su autorización");await db.client.update({where:{id:cid},data:{email:""}});
+
   await setSharing(db,actor,own.workspaceId,{scope:"OPERATIONS",enabled:true,confirmed:true});
   const central=await centralExport(db,actor,"OPERATIONS");assert.equal(central.data.length,1);assert.ok("documents" in central.data[0]);assert.equal(JSON.stringify(central,(_k,v)=>typeof v==="bigint"?v.toString():v).includes("passwordHash"),false);
   await assert.rejects(centralExport(db,{id:operator.id,sessionVersion:operator.sessionVersion},"OPERATIONS"),"solo superadmin exporta");
@@ -207,6 +221,9 @@ async function main() {
   assert.equal((await a.request("/api/admin/export",{method:"POST",headers:{origin:"https://attacker.invalid"},body:exportForm})).status,403,"exportación bloquea CSRF");
   assert.equal((await a.request("/api/admin/export",{method:"POST",headers:{origin:base},body:exportForm})).status,200,"descarga administrativa autorizada");
   assert.equal((await a.request(`/w/${own.workspaceId}/privacy`)).status,200);
+  await Promise.all(Array.from({length:3},()=>consumeRateLimit(db,"central-export",actor.id,3,300)));
+  assert.equal((await a.request("/api/admin/export",{method:"POST",headers:{origin:base},body:exportForm})).status,429,"exportación costosa limitada");
+
   const o = new Browser(); await o.login(operator.email,operatorPassword);
   assert.equal((await o.request("/admin")).status,404);
   const adminPage = await (await a.request("/admin")).text();

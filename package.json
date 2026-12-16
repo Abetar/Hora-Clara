@@ -14,7 +14,8 @@
     "test:auth": "tsx --test tests/password.test.ts",
     "test:integration": "tsx tests/auth.integration.ts",
     "test:simulator": "tsx --test tests/simulator.test.ts",
-    "test:finance": "tsx --test tests/documents.test.ts"
+    "test:finance": "tsx --test tests/documents.test.ts",
+    "test:security": "tsx --test tests/security.test.ts"
   },
   "dependencies": {
     "@prisma/client": "7.10.1",

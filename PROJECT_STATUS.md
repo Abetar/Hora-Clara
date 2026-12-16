@@ -34,3 +34,11 @@
 - La identidad del responsable y versión del aviso vinculan las autorizaciones; cambiar cualquiera exige renovar. Privacidad incompleta bloquea nuevas altas y toda consulta/exportación central. Usuarios existentes no comparten datos por defecto.
 - Exportaciones JSON por POST, origen público verificado, sin caché ni credenciales. Prospección solo nombre/correo/teléfono; exportación operativa incluye los módulos completos del espacio autorizado. Las descargas anteriores requieren gestión de supresión fuera de la aplicación.
 - Migración aditiva 202612160003_sharing sin modificar tablas financieras. No se habilita prospección al aplicar la migración.
+
+## Endurecimiento posterior a las publicaciones
+- CSP con nonce por solicitud compatible con PDF.js y sin eval en producción, HSTS, no-store/noindex en páginas protegidas.
+- Límites atómicos persistentes: login por cuenta/IP de Vercel, cambio de contraseña, administración, PDFs, respaldos, restauración y exportación. Claves HMAC y limpieza acotada.
+- Logos PNG/JPEG: cabecera, dimensiones y peso; presupuesto de complejidad JSON y protección de CSV contra fórmulas prefijadas por controles/espacios.
+- Consentimiento comercial vinculado al contacto exacto; cambios de identidad/contacto invalidan la autorización. Auditoría conserva huella de configuración autorizada.
+- Pasan build, suites originales, simulador, finanzas, contraseñas, seguridad e integración Docker con casos de CSP, límites concurrentes, CSRF, consentimiento y revocación. Navegador integrado en build de producción ficticio: administración claro/oscuro, dashboard, wizard con guardado automático, PDF sin errores de consola y simulador móvil.
+- npm audit completo: cero vulnerabilidades conocidas. Entorno temporal, contenedor y servidores cerrados. Alcance y riesgos pendientes en SECURITY_REVIEW.md; sin certificación ISO ni revisión legal completa.

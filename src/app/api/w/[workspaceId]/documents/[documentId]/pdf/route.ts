@@ -1,3 +1,4 @@
+import {consumeRateLimit,limitedResponse} from "@/lib/security/rate-limit";
 import {createElement} from "react";
 import {renderToBuffer} from "@react-pdf/renderer";
 import {requireWorkspace} from "@/lib/access";
@@ -6,7 +7,7 @@ import {snapshotOf} from "@/lib/operations/service";
 import DocumentPDF from "@/components/document-pdf";
 export const runtime="nodejs";
 export async function GET(request:Request,{params}:{params:Promise<{workspaceId:string;documentId:string}>}){
- const {workspaceId,documentId}=await params;await requireWorkspace(workspaceId);
+ const {workspaceId,documentId}=await params;const {user}=await requireWorkspace(workspaceId);if(!await consumeRateLimit(db,"pdf",user.id,90,60))return limitedResponse();
  const doc=await db.financialDocument.findFirst({where:{id:documentId,workspaceId}});if(!doc?.snapshot)return new Response("Documento no disponible",{status:404});
  const pdf=await renderToBuffer(DocumentPDF({snapshot:snapshotOf(doc),folio:doc.folio??"BORRADOR",status:doc.status}));
  const download=new URL(request.url).searchParams.has("download");
