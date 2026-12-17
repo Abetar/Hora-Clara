@@ -1,0 +1,2 @@
+export const startPages=[{value:"dashboard",label:"Inicio · vista general"},{value:"documents",label:"Documentos y cobros"},{value:"hours",label:"Registro de horas"},{value:"summary",label:"Resumen mensual"},{value:"clients",label:"Clientes y proyectos"},{value:"expenses",label:"Suscripciones y gastos"},{value:"simulator",label:"Simulador"}] as const;
+export function validStartPage(value:string){return startPages.some(p=>p.value===value)?value:"dashboard";}

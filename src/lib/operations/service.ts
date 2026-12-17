@@ -109,6 +109,13 @@ export async function mutateOperations(db:PrismaClient,a:Actor,w:string,action:s
    if(creationKey){const previous=await tx.financialDocument.findUnique({where:{workspaceId_creationKey:{workspaceId:w,creationKey}}});if(previous){if(previous.deletedAt)throw new Error("Este documento está en la papelera. Restáuralo desde el historial.");if(stable(previous.input)!==stable(input))throw new Error("Este borrador ya se creó. Abre su versión guardada desde el historial.");return json(previous);}}
    let existing=meta.id?await tx.financialDocument.findFirst({where:{id:meta.id,workspaceId:w}}):null;
    if(meta.id&&(!existing||existing.deletedAt||existing.status!=="DRAFT"||existing.revision!==revision))throw new Error("El documento cambió o ya es definitivo. Duplica para crear otro.");
+   let original:Awaited<ReturnType<typeof tx.financialDocument.findFirst>>=null;
+   if(existing?.correctionOfId){
+    original=await tx.financialDocument.findFirst({where:{workspaceId:w,id:existing.correctionOfId,status:"ISSUED",deletedAt:null}});
+    if(!original||original.type==="RECEIPT"||original.receiptPaymentId||await tx.documentPayment.count({where:{workspaceId:w,documentId:original.id}}))throw new Error("El documento original cambió o tiene pagos. No se puede sustituir; conserva su historial y revisa la corrección.");
+    if(input.type!==original.type)throw new Error("Una corrección debe conservar el tipo de documento original.");
+    if(final){await tx.financialDocument.update({where:{id:original.id},data:{status:"CANCELLED",revision:{increment:1}}});await tx.billingClaim.deleteMany({where:{workspaceId:w,documentId:original.id}});await audit(tx,a,"DOCUMENT_REPLACED",original.id);}
+   }
    if(final&&input.type==="BILL"){
     const sources=input.lines.map(l=>l.source).filter(Boolean);if(new Set(sources).size!==sources.length)throw new Error("Hay conceptos de origen duplicados.");
     for(const source of sources){
@@ -125,6 +132,15 @@ export async function mutateOperations(db:PrismaClient,a:Actor,w:string,action:s
    else result=await tx.financialDocument.create({data:{workspaceId:w,creationKey,...data}});
    target=(result as {id:string}).id;
    if(final&&input.type==="BILL")for(const line of input.lines.filter(l=>l.source))await tx.billingClaim.create({data:{workspaceId:w,source:line.source,documentId:target}});
+  }else if(action==="editDocument"){
+   const id=z.string().min(1).max(200).parse(meta.id),original=await tx.financialDocument.findFirstOrThrow({where:{workspaceId:w,id,deletedAt:null}});
+   if(original.revision!==revision)throw new Error("El documento cambió. Recarga antes de editar.");
+   if(original.status==="DRAFT")return json(original);
+   if(original.status!=="ISSUED"||original.type==="RECEIPT"||original.receiptPaymentId||await tx.documentPayment.count({where:{workspaceId:w,documentId:id}}))throw new Error("Solo puedes editar documentos emitidos sin pagos vinculados. El historial de cobros se conserva.");
+   const pending=await tx.financialDocument.findFirst({where:{workspaceId:w,correctionOfId:id,status:"DRAFT",deletedAt:null}});
+   if(pending)return json(pending);
+   const input=documentSchema.parse(original.input);
+   result=await tx.financialDocument.create({data:{workspaceId:w,correctionOfId:id,type:original.type,clientId:original.clientId,projectId:original.projectId,date:original.date,period:original.period,input,snapshot:original.snapshot as Prisma.InputJsonValue}});target=(result as {id:string}).id;
   }else if(action==="duplicate"){
    const doc=await tx.financialDocument.findFirstOrThrow({where:{workspaceId:w,id:z.string().parse(meta.id),deletedAt:null}}),input=documentSchema.parse(doc.input);
    if(input.type==="RECEIPT")throw new Error("Un recibo solo se genera a partir de un pago real.");

@@ -100,6 +100,9 @@ async function main() {
   await a.login(admin.email,newPassword);
   assert.equal((await a.request("/app")).headers.get("location"),`/w/${own.workspaceId}`,"un solo espacio entra directamente");
   assert.equal((await a.request("/app?elegir=1")).status,200,"selector explícito disponible");
+  assert.equal((await a.request(`/w/${own.workspaceId}`)).headers.get("location"),`/w/${own.workspaceId}/dashboard`,"inicio predeterminado es el dashboard");
+
+  await db.user.update({where:{id:admin.id},data:{startPage:"documents"}});assert.equal((await a.request(`/w/${own.workspaceId}`)).headers.get("location"),`/w/${own.workspaceId}/documents`,"preferencia persistente de inicio");await db.user.update({where:{id:admin.id},data:{startPage:"dashboard"}});
   const extra=await db.workspace.create({data:{name:"Segundo espacio de prueba"}});
   await db.membership.create({data:{userId:admin.id,workspaceId:extra.id,role:"ADMIN"}});
   assert.equal((await a.request("/app")).status,200,"varios espacios permiten elegir");
@@ -147,7 +150,7 @@ async function main() {
   assert.equal(snapshotOf(await db.financialDocument.findUniqueOrThrow({where:{id:did}})).brand.name,"Mi empresa","identidad histórica congelada");
   await operation("expensePayment",{expenseId,period:"2026-12",date:"2026-12-15",amount:100,note:"Pago parcial gasto",requestId:crypto.randomUUID()});
   const state=await readOperations(db,actor,own.workspaceId) as unknown as WorkspaceData,report=monthlyReport(state,"2026-12");assert.equal(report.received,"100.00");assert.equal(report.issued,"5167.57");assert.equal(report.discounts,"400.00");assert.equal(report.cashFlow,"0.00");
-  for(const module of ["hours","expenses","clients","documents","summary","settings"]){const response=await a.request(`/w/${own.workspaceId}/${module}`);assert.equal(response.status,200,`módulo ${module} accesible`);const html=await response.text();assert.ok(!html.includes("Pendiente de migración"));}
+  for(const module of ["dashboard","simulator","hours","expenses","clients","documents","summary","settings"]){const response=await a.request(`/w/${own.workspaceId}/${module}`);assert.equal(response.status,200,`módulo ${module} accesible`);const html=await response.text();assert.ok(!html.includes("Pendiente de migración"));}
   assert.equal((await a.request(`/w/${own.workspaceId}/documents/${did}`)).status,200);
   const pdfResponse=await a.request(`/api/w/${own.workspaceId}/documents/${did}/pdf`);assert.equal(pdfResponse.status,200);assert.match(pdfResponse.headers.get("content-type")??"",/application\/pdf/);assert.equal(Buffer.from(await pdfResponse.arrayBuffer()).subarray(0,5).toString(),"%PDF-");
   assert.equal((await a.request(`/api/w/${privateWorkspace.id}/documents/${did}/pdf`)).status,404);
@@ -161,6 +164,28 @@ async function main() {
   assert.equal(competingPayments.filter(r=>r.status==="fulfilled").length,1,"pagos concurrentes no exceden el saldo");
   await operation("discountPreset",{name:"Fidelidad frecuente",type:"PERCENT",value:10,reason:"Fidelidad"});
   await operation("timer",{mode:"start"});const exportTimer=await db.workTimer.findUniqueOrThrow({where:{userId_workspaceId:{userId:actor.id,workspaceId:own.workspaceId}}});await operation("timer",{mode:"pause",revision:exportTimer.revision});await db.workTimer.update({where:{userId_workspaceId:{userId:actor.id,workspaceId:own.workspaceId}},data:{elapsedMs:60000n}});
+  // Edits are correction drafts: the original stays active until atomic replacement.
+  await assert.rejects(operation("editDocument",{id:did,revision:issued.revision}),"pagos vinculados impiden edición destructiva");
+  const correctionEntry=await operation("entry",{clientId:cid,projectId:pid,date:"2026-12-15",task:"Actividad para corrección",hours:1,billed:1,rate:100});
+  const correctionInput={...invoice,discounts:[],lines:[{...invoice.lines[0],id:"correction-line",qty:1,rate:100,source:`time:${correctionEntry.id}`}]};
+  const originalForEdit=await operation("document",{input:correctionInput,final:true,requestId:crypto.randomUUID()}),originalEditId=String(originalForEdit.id),originalEditSnapshot=JSON.stringify(originalForEdit.snapshot);
+  await assert.rejects(mutateOperations(db,actor,privateWorkspace.id,"editDocument",{id:originalEditId,revision:originalForEdit.revision}));
+  const correctionDraft=await operation("editDocument",{id:originalEditId,revision:originalForEdit.revision});assert.equal(correctionDraft.correctionOfId,originalEditId);assert.equal((await operation("editDocument",{id:originalEditId,revision:originalForEdit.revision})).id,correctionDraft.id,"reabrir no duplica correcciones");
+  assert.equal((await db.financialDocument.findUniqueOrThrow({where:{id:originalEditId}})).status,"ISSUED","original sigue vigente durante edición");
+  const correctedInput={...correctionInput,lines:correctionInput.lines.map(l=>({...l,rate:125}))};
+  const correctionSaved=await operation("document",{id:correctionDraft.id,revision:correctionDraft.revision,input:correctedInput,final:false});
+  const beforeCorrection=await readOperations(db,actor,own.workspaceId) as unknown as WorkspaceData;
+  const conflictInput={...correctedInput,lines:correctedInput.lines.map(l=>({...l,source:`time:${entryId}`}))};await assert.rejects(operation("document",{id:correctionDraft.id,revision:correctionSaved.revision,input:conflictInput,final:true}),"conflictos revierten sustitución completa");
+  assert.equal((await db.financialDocument.findUniqueOrThrow({where:{id:originalEditId}})).status,"ISSUED");
+  const corrected=await operation("document",{id:correctionDraft.id,revision:correctionSaved.revision,input:correctedInput,final:true});
+  const oldVersion=await db.financialDocument.findUniqueOrThrow({where:{id:originalEditId}});assert.equal(oldVersion.status,"CANCELLED");assert.equal(JSON.stringify(oldVersion.snapshot),originalEditSnapshot,"snapshot anterior inmutable");assert.notEqual(corrected.folio,originalForEdit.folio);assert.equal(await db.billingClaim.count({where:{documentId:String(corrected.id)}}),1);assert.equal(await db.billingClaim.count({where:{documentId:originalEditId}}),0);
+  const afterCorrection=await readOperations(db,actor,own.workspaceId) as unknown as WorkspaceData;assert.equal(monthlyReport(afterCorrection,"2026-12").issuedCount,monthlyReport(beforeCorrection,"2026-12").issuedCount,"corrección no duplica documentos vigentes");
+  await assert.rejects(operation("document",{id:correctionDraft.id,revision:correctionSaved.revision,input:correctedInput,final:true}),"reintento no sustituye dos veces");
+  const paidWhileEditing=await operation("document",{input:{...correctionInput,lines:correctionInput.lines.map(l=>({...l,source:""}))},final:true,requestId:crypto.randomUUID()}),paidCorrection=await operation("editDocument",{id:paidWhileEditing.id,revision:paidWhileEditing.revision});
+  await operation("payment",{documentId:paidWhileEditing.id,date:"2026-12-15",amount:1,note:"",requestId:crypto.randomUUID()});await assert.rejects(operation("document",{id:paidCorrection.id,revision:paidCorrection.revision,input:correctedInput,final:true}),"pago recibido durante edición bloquea sustitución");assert.equal((await db.financialDocument.findUniqueOrThrow({where:{id:String(paidWhileEditing.id)}})).status,"ISSUED");
+  const raceOriginal=await operation("document",{input:{...correctionInput,lines:correctionInput.lines.map(l=>({...l,source:""}))},final:true,requestId:crypto.randomUUID()}),raceCorrection=await operation("editDocument",{id:raceOriginal.id,revision:raceOriginal.revision});
+  const correctionRace=await Promise.allSettled([operation("document",{id:raceCorrection.id,revision:raceCorrection.revision,input:{...correctedInput,lines:correctedInput.lines.map(l=>({...l,source:""}))},final:true}),operation("payment",{documentId:raceOriginal.id,date:"2026-12-15",amount:1,note:"",requestId:crypto.randomUUID()})]);assert.equal(correctionRace.filter(r=>r.status==="fulfilled").length,1,"sustitución y pago concurrentes se excluyen");
+  const raceOriginalStored=await db.financialDocument.findUniqueOrThrow({where:{id:String(raceOriginal.id)}});if(raceOriginalStored.status==="CANCELLED")assert.equal(await db.documentPayment.count({where:{documentId:raceOriginalStored.id}}),0,"una sustitución nunca cancela un documento pagado");
   // Recoverable document deletion reuses existing JSON and preserves financial history.
   await assert.rejects(operation("trashDocument",{id:did,revision:issued.revision}),"documentos con pagos conservan soporte");
   const trashEntry=await operation("entry",{clientId:cid,projectId:pid,date:"2026-12-15",task:"Actividad para papelera",hours:1,billed:1,rate:100});
@@ -185,10 +210,11 @@ async function main() {
   const race=await Promise.allSettled([operation("trashDocument",{id:raceDoc.id,revision:raceDoc.revision}),operation("payment",{documentId:raceDoc.id,date:"2026-12-15",amount:1,note:"",requestId:crypto.randomUUID()})]);assert.equal(race.filter(r=>r.status==="fulfilled").length,1,"pago y eliminación concurrentes no invalidan integridad");
   const raceStored=await db.financialDocument.findUniqueOrThrow({where:{id:String(raceDoc.id)}});if(raceStored.deletedAt)assert.equal(await db.documentPayment.count({where:{documentId:raceStored.id}}),0);
   const backup=await exportBackup(db,actor,own.workspaceId);assert.ok(!JSON.stringify(backup).includes("passwordHash"));
+  const cyclic=structuredClone(backup),cyclicDoc=cyclic.data.documents.find(d=>(d as {correctionOfId?:string}).correctionOfId)!;(cyclicDoc as {correctionOfId:string}).correctionOfId=cyclicDoc.id;await assert.rejects(importBackup(db,actor,own.workspaceId,cyclic,true),"respaldo rechaza ciclos de corrección");
   const restoredWorkspace=await db.workspace.create({data:{name:"Restauración temporal"}});await db.membership.create({data:{userId:actor.id,workspaceId:restoredWorkspace.id,role:"ADMIN"}});
   const preview=await importBackup(db,actor,restoredWorkspace.id,backup,true);assert.ok(preview.counts.documents.new>=3);
   await importBackup(db,actor,restoredWorkspace.id,backup,false);assert.equal((await db.workTimer.findUniqueOrThrow({where:{userId_workspaceId:{userId:actor.id,workspaceId:restoredWorkspace.id}}})).elapsedMs,60000n);const again=await importBackup(db,actor,restoredWorkspace.id,backup,true);assert.equal(again.counts.documents.new,0);assert.equal(await db.financialDocument.count({where:{workspaceId:restoredWorkspace.id,deletedAt:{not:null}}}),backup.data.documents.filter(d=>(d as {deletedAt?:string}).deletedAt).length,"respaldos preservan la papelera");
-  assert.equal((await db.financialDocument.count({where:{workspaceId:restoredWorkspace.id}})),backup.data.documents.length);
+  assert.equal((await db.financialDocument.count({where:{workspaceId:restoredWorkspace.id}})),backup.data.documents.length);assert.equal(await db.financialDocument.count({where:{workspaceId:restoredWorkspace.id,correctionOfId:{not:null}}}),backup.data.documents.filter(d=>(d as {correctionOfId?:string}).correctionOfId).length,"respaldos conservan historial de correcciones");
   await assert.rejects(importBackup(db,actor,restoredWorkspace.id,{...backup,data:{...backup.data,entries:[{...backup.data.entries[0],billed:999999}]}},false));
   const legacyWorkspace=await db.workspace.create({data:{name:"Importación original temporal"}});await db.membership.create({data:{userId:actor.id,workspaceId:legacyWorkspace.id,role:"ADMIN"}});
   const oldBrand={name:"Empresa original",contact:"Contacto",color:"#1764c0",logo:"",fiscal:{}};
@@ -202,7 +228,7 @@ async function main() {
   await assert.rejects(saveDraft(db,actor,own.workspaceId,defaultSimulation,0));
   const nextDraft=await saveDraft(db,actor,own.workspaceId,{...defaultSimulation,rate:400},1);assert.equal(nextDraft.revision,2);
   await assert.rejects(saveDraft(db,actor,own.workspaceId,defaultSimulation,1));
-  const ownPage=await (await a.request(`/w/${own.workspaceId}`)).text();
+  const ownPage=await (await a.request(`/w/${own.workspaceId}/simulator`)).text();
   assert.ok(ownPage.includes("Simulador de honorarios")); assert.ok(ownPage.includes("Cambio A")||ownPage.includes("Cambio B"));
   assert.ok(!ownPage.includes("Migración en curso"));
   await assert.rejects(deleteSimulation(db,{id:operator.id,sessionVersion:operator.sessionVersion},privateWorkspace.id,scenario.id,3));
@@ -211,7 +237,7 @@ async function main() {
   assert.equal(await db.simulation.count({where:{id:scenario.id}}),0);
   assert.equal(await db.auditEvent.count({where:{action:"SIMULATION_CREATED",targetId:scenario.id}}),1);
   assert.equal((await a.request("/admin")).status,200);
-  assert.equal((await a.request(`/w/${own.workspaceId}`)).status,200);
+  assert.equal((await a.request(`/w/${own.workspaceId}`)).headers.get("location"),`/w/${own.workspaceId}/dashboard`);
   assert.equal((await a.request(`/w/${privateWorkspace.id}`)).status,404,"superadmin no tiene acceso financiero implícito");
 
   assert.deepEqual((await sharingDashboard(db,actor)).spaces,[],"sin autorizaciones no se revelan documentos");
@@ -264,7 +290,7 @@ async function main() {
   assert.ok(temporary,"credencial temporal mostrada al administrador");
   const createdUser = await db.user.findUniqueOrThrow({where:{email:"created@example.invalid"}});
   assert.equal(createdUser.mustChangePassword,true); assert.equal(await verify(createdUser.passwordHash,temporary),true);
-  assert.equal((await o.request(`/w/${privateWorkspace.id}`)).status,200);
+  assert.equal((await o.request(`/w/${privateWorkspace.id}`)).headers.get("location"),`/w/${privateWorkspace.id}/dashboard`);
   assert.equal((await o.request(`/w/${own.workspaceId}`)).status,404);
   await db.membership.delete({ where: { userId_workspaceId: { userId: operator.id, workspaceId: privateWorkspace.id } } });
   assert.equal((await o.request(`/w/${privateWorkspace.id}`)).status,404,"retirar acceso es inmediato");

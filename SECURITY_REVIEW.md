@@ -39,7 +39,7 @@ Se registran actor, versión, fecha y finalidad. Cambiar responsable, versión d
 | Navegador | CSP con nonce aleatorio por solicitud, scripts restringidos y sin `unsafe-eval` en producción. Permisos específicos para PDF.js y WebAssembly. HSTS, `nosniff`, restricciones de marcos y permisos de dispositivos. Páginas protegidas sin caché y con `noindex`. |
 | Archivos | Logos limitados a PNG/JPEG embebidos: cabecera binaria, dimensiones, peso y estructura básica. Sin descarga de URLs de logotipo. JSON con límites de profundidad, nodos y volumen, además de esquemas y transacciones. |
 | Exportación | POST con validación de origen público, sesión y superadmin; finalidad y autorización se revalidan en la transacción. Sin credenciales y con `no-store`; operaciones auditadas. CSV neutraliza fórmulas incluso tras espacios o controles. |
-| Integridad | Consultas parametrizadas; operaciones por espacio; revisiones optimistas, folios/pagos transaccionales, documentos definitivos inmutables. Los cambios de seguridad no recalculan históricos. |
+| Integridad | Consultas parametrizadas; operaciones por espacio; revisiones optimistas, folios/pagos transaccionales, versiones emitidas conservadas; correcciones por sustitución transaccional y auditada. Los cambios de seguridad no recalculan históricos. |
 | Dependencias | `npm audit`, incluidas dependencias de desarrollo, reportó cero vulnerabilidades conocidas en esta revisión. Es una observación puntual, no garantía futura. |
 
 La referencia técnica es [OWASP ASVS 5.0.0](https://asvs.owasp.org/), aplicada como guía de revisión; no se afirma cobertura completa de todos sus requisitos.
@@ -65,3 +65,7 @@ La referencia técnica es [OWASP ASVS 5.0.0](https://asvs.owasp.org/), aplicada 
 ## Actualización: eliminación recuperable
 
 La papelera añade una marca de tiempo al registro JSON existente: no duplica contenido ni guarda PDFs. Pagos vinculados impiden eliminar su soporte. Restaurar conserva el snapshot y folio originales, y se bloquea si sus fuentes ya se cobraron en otro documento. Las mutaciones, el PDF, los resúmenes y el respaldo comprueban ese estado. La papelera no es supresión definitiva ni sustituye un procedimiento ARCO.
+
+## Actualización: dashboard y correcciones · 17 diciembre 2026
+
+La preferencia de pantalla inicial pertenece a la cuenta y exige sesión vigente; no cambia membresías ni permisos. Editar un documento emitido sin pagos prepara una corrección separada y conserva el original. La sustitución definitiva y el pago concurrente se excluyen en transacciones serializables; los conflictos revierten toda la sustitución. Los respaldos conservan la relación y rechazan ciclos. El menú móvil contiene el foco y respeta movimiento reducido.

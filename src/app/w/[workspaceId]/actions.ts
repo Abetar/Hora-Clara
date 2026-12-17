@@ -7,12 +7,12 @@ import { simulationSchema } from "@/lib/simulator/schema";
 function message(error:unknown){return error instanceof Error&&error.message==="CONFLICT"?"Esta simulación cambió en otra pestaña. Recarga antes de guardar.":"No se pudo guardar. Revisa los valores, tu acceso y la conexión e inténtalo de nuevo.";}
 export async function save(workspaceId:string,raw:unknown){
  const {user}=await requireWorkspace(workspaceId);
- try{const result=await saveSimulation(db,user,workspaceId,raw);revalidatePath(`/w/${workspaceId}`);return {ok:true as const,simulation:{id:result.id,name:result.name,revision:result.revision,input:simulationSchema.parse(result.input)}};}
+ try{const result=await saveSimulation(db,user,workspaceId,raw);revalidatePath(`/w/${workspaceId}/simulator`);return {ok:true as const,simulation:{id:result.id,name:result.name,revision:result.revision,input:simulationSchema.parse(result.input)}};}
  catch(error){return {ok:false as const,error:message(error)};}
 }
 export async function remove(workspaceId:string,id:string,revision:number){
  const {user}=await requireWorkspace(workspaceId);
- try{await deleteSimulation(db,user,workspaceId,id,revision);revalidatePath(`/w/${workspaceId}`);return {ok:true as const};}catch(error){return {ok:false as const,error:message(error)};}
+ try{await deleteSimulation(db,user,workspaceId,id,revision);revalidatePath(`/w/${workspaceId}/simulator`);return {ok:true as const};}catch(error){return {ok:false as const,error:message(error)};}
 }
 export async function draft(workspaceId:string,input:unknown,revision:number){
  const {user}=await requireWorkspace(workspaceId);
@@ -25,5 +25,5 @@ export async function previewImport(workspaceId:string,raw:unknown){
 }
 export async function importSaved(workspaceId:string,raw:unknown){
  const {user}=await requireWorkspace(workspaceId);
- try{const counts=await importSimulations(db,user,workspaceId,raw);const rows=await db.simulation.findMany({where:{workspaceId},orderBy:{updatedAt:"desc"}});revalidatePath(`/w/${workspaceId}`);return {ok:true as const,...counts,simulations:rows.map(s=>({id:s.id,name:s.name,revision:s.revision,input:simulationSchema.parse(s.input)}))};}catch{return {ok:false as const,error:"No se importó ningún cambio. Revisa el respaldo o vuelve a intentarlo."};}
+ try{const counts=await importSimulations(db,user,workspaceId,raw);const rows=await db.simulation.findMany({where:{workspaceId},orderBy:{updatedAt:"desc"}});revalidatePath(`/w/${workspaceId}/simulator`);return {ok:true as const,...counts,simulations:rows.map(s=>({id:s.id,name:s.name,revision:s.revision,input:simulationSchema.parse(s.input)}))};}catch{return {ok:false as const,error:"No se importó ningún cambio. Revisa el respaldo o vuelve a intentarlo."};}
 }

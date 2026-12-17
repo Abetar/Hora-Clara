@@ -9,6 +9,7 @@ enum WorkspaceRole {
   OPERATOR
 }
 model User {
+  startPage String @default("dashboard")
   id String @id @default(cuid())
   email String @unique
   passwordHash String
@@ -168,6 +169,10 @@ model Expense {
  @@unique([workspaceId,legacyId])
 }
 model FinancialDocument {
+ correctionOfId String?
+ @@index([workspaceId,correctionOfId])
+ correctionOf FinancialDocument? @relation("DocumentCorrections",fields:[workspaceId,correctionOfId],references:[workspaceId,id],onDelete:Restrict,onUpdate:NoAction)
+ corrections FinancialDocument[] @relation("DocumentCorrections")
  deletedAt DateTime?
  creationKey String?
  id String @id @default(cuid())
