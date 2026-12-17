@@ -2,11 +2,11 @@
 import Link from "next/link";
 import {useEffect,useState,useRef} from "react";
 import {usePathname} from "next/navigation";
-import {Calculator,Clock3,ReceiptText,FileText,ChartNoAxesCombined,Settings,Users,Sun,Moon,LayoutDashboard,PanelLeftClose,PanelLeftOpen,X} from "lucide-react";
+import {Calculator,Clock3,ReceiptText,FileText,ChartNoAxesCombined,Settings,Users,Sun,Moon,LayoutDashboard,PanelLeftClose,PanelLeftOpen,X,BookOpen} from "lucide-react";
 import {useTheme} from "./theme-provider";
 import {logout} from "@/app/actions";
 import s from "@/app/w/[workspaceId]/simulator.module.css";
-export const modules=[{key:"dashboard",label:"Inicio",Icon:LayoutDashboard},{key:"documents",label:"Documentos y cobros",Icon:FileText},{key:"hours",label:"Registro de horas",Icon:Clock3},{key:"clients",label:"Clientes y proyectos",Icon:Users},{key:"expenses",label:"Suscripciones y gastos",Icon:ReceiptText},{key:"summary",label:"Resumen mensual",Icon:ChartNoAxesCombined},{key:"simulator",label:"Simulador",Icon:Calculator},{key:"settings",label:"Ajustes y respaldo",Icon:Settings}];
+export const modules=[{key:"dashboard",label:"Inicio",Icon:LayoutDashboard},{key:"documents",label:"Documentos y cobros",Icon:FileText},{key:"hours",label:"Registro de horas",Icon:Clock3},{key:"clients",label:"Clientes y proyectos",Icon:Users},{key:"expenses",label:"Suscripciones y gastos",Icon:ReceiptText},{key:"summary",label:"Resumen mensual",Icon:ChartNoAxesCombined},{key:"simulator",label:"Simulador",Icon:Calculator},{key:"settings",label:"Ajustes y respaldo",Icon:Settings},{key:"help",label:"Guía y ayuda fiscal",Icon:BookOpen}];
 export type ShellProps={workspaceId:string;workspaceName:string;superadmin:boolean;canSwitch:boolean;startPage?:string};
 export default function WorkspaceShell(p:ShellProps&{active:string;title:string;children:React.ReactNode;action?:React.ReactNode}){
  const sidebar=useRef<HTMLElement>(null),mobileToggle=useRef<HTMLButtonElement>(null),mobileClose=useRef<HTMLButtonElement>(null);

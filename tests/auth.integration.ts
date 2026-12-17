@@ -150,7 +150,10 @@ async function main() {
   assert.equal(snapshotOf(await db.financialDocument.findUniqueOrThrow({where:{id:did}})).brand.name,"Mi empresa","identidad histórica congelada");
   await operation("expensePayment",{expenseId,period:"2026-12",date:"2026-12-15",amount:100,note:"Pago parcial gasto",requestId:crypto.randomUUID()});
   const state=await readOperations(db,actor,own.workspaceId) as unknown as WorkspaceData,report=monthlyReport(state,"2026-12");assert.equal(report.received,"100.00");assert.equal(report.issued,"5167.57");assert.equal(report.discounts,"400.00");assert.equal(report.cashFlow,"0.00");
-  for(const module of ["dashboard","simulator","hours","expenses","clients","documents","summary","settings"]){const response=await a.request(`/w/${own.workspaceId}/${module}`);assert.equal(response.status,200,`módulo ${module} accesible`);const html=await response.text();assert.ok(!html.includes("Pendiente de migración"));}
+  for(const module of ["dashboard","simulator","hours","expenses","clients","documents","summary","settings","help"]){const response=await a.request(`/w/${own.workspaceId}/${module}`);assert.equal(response.status,200,`módulo ${module} accesible`);const html=await response.text();assert.ok(!html.includes("Pendiente de migración"));}
+  const helpHtml=await(await a.request(`/w/${own.workspaceId}/help`)).text();
+  assert.ok(helpHtml.includes("66.666667")&&helpHtml.includes("3,336.67"),"guía fiscal con bases y ejemplos");
+  assert.equal((await a.request(`/w/${privateWorkspace.id}/help`)).status,404,"guía respeta membresía del espacio");
   assert.equal((await a.request(`/w/${own.workspaceId}/documents/${did}`)).status,200);
   const pdfResponse=await a.request(`/api/w/${own.workspaceId}/documents/${did}/pdf`);assert.equal(pdfResponse.status,200);assert.match(pdfResponse.headers.get("content-type")??"",/application\/pdf/);assert.equal(Buffer.from(await pdfResponse.arrayBuffer()).subarray(0,5).toString(),"%PDF-");
   assert.equal((await a.request(`/api/w/${privateWorkspace.id}/documents/${did}/pdf`)).status,404);
